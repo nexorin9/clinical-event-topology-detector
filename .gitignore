@@ -1,0 +1,59 @@
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+.env/
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Node.js
+node_modules/
+package-lock.json
+yarn.lock
+
+# Testing
+.pytest_cache/
+.coverage
+coverage/
+.mypy_cache/
+.ruff_cache/
+
+# Logs and temporary files
+logs/
+*.log
+*.tmp
+*.temp
+temp/
+tmp/
+
+# Output
+output/
+results/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# score.json is round metadata - not project file
+score.json
+
+# Cache
+.cache/
+
+# OS
+.DS_Store
+Thumbs.db

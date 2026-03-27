@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>临床事件拓扑图分析报告</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: "Microsoft YaHei", "SimHei", Arial, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            padding: 30px;
+        }
+        h1 {
+            color: #2c3e50;
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 15px;
+            margin-bottom: 25px;
+        }
+        h2 {
+            color: #34495e;
+            margin-top: 25px;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        .summary-card {
+            background: #ecf0f1;
+            padding: 15px;
+            border-radius: 6px;
+            text-align: center;
+        }
+        .summary-card.warning {
+            background: #fdf2e9;
+            border-left: 4px solid #e67e22;
+        }
+        .summary-card.error {
+            background: #fadbd8;
+            border-left: 4px solid #e74c3c;
+        }
+        .summary-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        .summary-label {
+            color: #7f8c8d;
+            font-size: 0.9em;
+        }
+        #graph-container {
+            width: 100%;
+            height: 600px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            margin: 20px 0;
+            background: #fafafa;
+        }
+        .node {
+            cursor: pointer;
+        }
+        .node circle {
+            stroke: #fff;
+            stroke-width: 2px;
+        }
+        .node text {
+            font-size: 12px;
+            fill: #333;
+        }
+        .link {
+            stroke: #999;
+            stroke-opacity: 0.6;
+            fill: none;
+        }
+        .link.arrow {
+            marker-end: url(#arrowhead);
+        }
+        .anomaly-node circle {
+            stroke: #e74c3c;
+            stroke-width: 3px;
+        }
+        .anomaly-node text {
+            fill: #c0392b;
+            font-weight: bold;
+        }
+        .anomaly-edge {
+            stroke: #e74c3c;
+            stroke-opacity: 0.8;
+            stroke-width: 2px;
+        }
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin: 20px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 6px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .anomaly-list {
+            margin: 15px 0;
+        }
+        .anomaly-item {
+            background: #fff5f5;
+            border-left: 4px solid #e74c3c;
+            padding: 12px 15px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .anomaly-item .severity {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-size: 0.85em;
+            margin-left: 10px;
+        }
+        .severity.high { background: #e74c3c; color: white; }
+        .severity.medium { background: #f39c12; color: white; }
+        .severity.low { background: #95a5a6; color: white; }
+        .narrative {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 6px;
+            line-height: 1.8;
+            margin: 15px 0;
+        }
+        .footer {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #ddd;
+            color: #7f8c8d;
+            text-align: center;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🩺 临床事件拓扑图分析报告</h1>
+
+        <div class="summary">
+            <div class="summary-card">
+                <div class="summary-value" id="total-events">-</div>
+                <div class="summary-label">事件总数</div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-value" id="total-relations">-</div>
+                <div class="summary-label">关系总数</div>
+            </div>
+            <div class="summary-card warning">
+                <div class="summary-value" id="anomaly-count">-</div>
+                <div class="summary-label">检测到异常</div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-value" id="report-date">-</div>
+                <div class="summary-label">生成日期</div>
+            </div>
+        </div>
+
+        <h2>📊 拓扑图可视化</h2>
+        <div id="graph-container"></div>
+
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color" style="background: #3498db;"></div>
+                <span>症状 (Symptom)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #9b59b6;"></div>
+                <span>检查 (Exam)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #e74c3c;"></div>
+                <span>诊断 (Diagnosis)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #2ecc71;"></div>
+                <span>治疗 (Treatment)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #f39c12;"></div>
+                <span>其他 (Other)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #e74c3c; border: 3px solid #c0392b;"></div>
+                <span>异常节点</span>
+            </div>
+        </div>
+
+        <h2>⚠️ 异常检测结果</h2>
+        <div class="anomaly-list" id="anomaly-list">
+            <!-- 动态填充 -->
+        </div>
+
+        <h2>📝 LLM叙述性分析</h2>
+        <div class="narrative" id="narrative">
+            <!-- 动态填充 -->
+        </div>
+
+        <div class="footer">
+            <p>临床事件拓扑图异常检测系统 | Clinical Event Topology Anomaly Detector</p>
+            <p>本报告由AI辅助生成，仅供参考，请结合临床实际情况判断</p>
+        </div>
+    </div>
+
+    <script>
+        // 图数据将通过JavaScript动态注入
+        const graphData = __GRAPH_DATA__;
+
+        function renderGraph() {
+            const container = document.getElementById('graph-container');
+            const width = container.clientWidth;
+            const height = container.clientHeight || 600;
+
+            // 清除旧内容
+            container.innerHTML = '';
+
+            const svg = d3.select('#graph-container')
+                .append('svg')
+                .attr('width', width)
+                .attr('height', height);
+
+            // 定义箭头标记
+            svg.append('defs').append('marker')
+                .attr('id', 'arrowhead')
+                .attr('viewBox', '0 -5 10 10')
+                .attr('refX', 20)
+                .attr('refY', 0)
+                .attr('markerWidth', 6)
+                .attr('markerHeight', 6)
+                .attr('orient', 'auto')
+                .append('path')
+                .attr('d', 'M0,-5L10,0L0,5')
+                .attr('fill', '#999');
+
+            const g = svg.append('g');
+            const zoom = d3.zoom().scaleExtent([0.5, 3]).on('zoom', (event) => {
+                g.attr('transform', event.transform);
+            });
+            svg.call(zoom);
+
+            // 颜色映射
+            const colorMap = {
+                'SYMPTOM': '#3498db',
+                'EXAM': '#9b59b6',
+                'DIAGNOSIS': '#e74c3c',
+                'TREATMENT': '#2ecc71',
+                'SURGERY': '#e67e22',
+                'NURSING': '#1abc9c',
+                'OTHER': '#95a5a6'
+            };
+
+            // 创建节点和边
+            const nodes = graphData.nodes.map(n => ({
+                ...n,
+                color: colorMap[n.event_type] || '#95a5a6'
+            }));
+            const links = graphData.edges.map(e => ({
+                ...e,
+                source: e.source_id,
+                target: e.target_id
+            }));
+
+            // 异常节点集合
+            const anomalyNodes = new Set(graphData.anomaly_nodes || []);
+            const anomalyEdges = new Set(graphData.anomaly_edges || []);
+
+            // 力导向布局
+            const simulation = d3.forceSimulation(nodes)
+                .force('link', d3.forceLink(links).id(d => d.id).distance(120))
+                .force('charge', d3.forceManyBody().strength(-300))
+                .force('center', d3.forceCenter(width / 2, height / 2))
+                .force('collision', d3.forceCollide().radius(40));
+
+            // 绘制边
+            const link = g.append('g')
+                .selectAll('line')
+                .data(links)
+                .enter()
+                .append('line')
+                .attr('class', d => anomalyEdges.has(d.id) ? 'link anomaly-edge' : 'link')
+                .attr('stroke', d => anomalyEdges.has(d.id) ? '#e74c3c' : '#999')
+                .attr('stroke-width', d => anomalyEdges.has(d.id) ? 2 : 1.5)
+                .attr('marker-end', 'url(#arrowhead)');
+
+            // 绘制节点
+            const node = g.append('g')
+                .selectAll('g')
+                .data(nodes)
+                .enter()
+                .append('g')
+                .attr('class', d => anomalyNodes.has(d.id) ? 'node anomaly-node' : 'node')
+                .call(d3.drag()
+                    .on('start', (event, d) => {
+                        if (!event.active) simulation.alphaTarget(0.3).restart();
+                        d.fx = d.x;
+                        d.fy = d.y;
+                    })
+                    .on('drag', (event, d) => {
+                        d.fx = event.x;
+                        d.fy = event.y;
+                    })
+                    .on('end', (event, d) => {
+                        if (!event.active) simulation.alphaTarget(0);
+                        d.fx = null;
+                        d.fy = null;
+                    }));
+
+            node.append('circle')
+                .attr('r', 15)
+                .attr('fill', d => d.color)
+                .attr('stroke', d => anomalyNodes.has(d.id) ? '#c0392b' : '#fff')
+                .attr('stroke-width', d => anomalyNodes.has(d.id) ? 3 : 2);
+
+            node.append('text')
+                .attr('dx', 20)
+                .attr('dy', 5)
+                .text(d => d.name);
+
+            // 更新位置
+            simulation.on('tick', () => {
+                link
+                    .attr('x1', d => d.source.x)
+                    .attr('y1', d => d.source.y)
+                    .attr('x2', d => d.target.x)
+                    .attr('y2', d => d.target.y);
+
+                node.attr('transform', d => `translate(${d.x},${d.y})`);
+            });
+        }
+
+        // 更新摘要数据
+        document.getElementById('total-events').textContent = graphData.nodes?.length || 0;
+        document.getElementById('total-relations').textContent = graphData.edges?.length || 0;
+        document.getElementById('anomaly-count').textContent = (graphData.anomaly_nodes?.length || 0) + (graphData.anomaly_edges?.length || 0);
+        document.getElementById('report-date').textContent = new Date().toLocaleDateString('zh-CN');
+
+        // 渲染异常列表
+        const anomalyList = document.getElementById('anomaly-list');
+        if (graphData.anomalies && graphData.anomalies.length > 0) {
+            anomalyList.innerHTML = graphData.anomalies.map(a => `
+                <div class="anomaly-item">
+                    <strong>${a.type}</strong>
+                    <span class="severity ${a.severity}">${a.severity.toUpperCase()}</span>
+                    <p>${a.description}</p>
+                </div>
+            `).join('');
+        } else {
+            anomalyList.innerHTML = '<p style="color:#7f8c8d;">未检测到明显异常</p>';
+        }
+
+        // 渲染叙述性分析
+        document.getElementById('narrative').textContent = graphData.narrative || '暂无叙述性分析';
+
+        // 渲染图
+        renderGraph();
+    </script>
+</body>
+</html>

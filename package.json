@@ -1,0 +1,44 @@
+{
+  "name": "clinical-event-topology-detector",
+  "version": "1.0.0",
+  "description": "从电子病历文本中提取临床事件，构建拓扑图并检测异常结构",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "etd": "bin/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node bin/cli.js",
+    "dev": "tsc --watch",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "clinical-event",
+    "topology",
+    "medical",
+    "emr",
+    "healthcare"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "chalk": "^5.3.0",
+    "commander": "^11.1.0",
+    "dotenv": "^16.3.1",
+    "jinja2": "^3.1.2"
+  },
+  "devDependencies": {
+    "@types/chai": "^4.3.11",
+    "@types/jest": "^29.5.11",
+    "@types/node": "^20.10.6",
+    "@types/jinja2": "^3.0.1",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.1.1",
+    "typescript": "^5.3.3"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

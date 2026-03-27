@@ -1,0 +1,10 @@
+{
+  "$schema": "./src/types.ts",
+  "description": "临床事件拓扑图异常检测系统 - 配置文件示例",
+  "apiKey": "your-openai-api-key-here",
+  "defaultOutput": "./output",
+  "defaultFormat": "html",
+  "pythonPath": "python",
+  "maxRetries": 3,
+  "timeout": 300000
+}
